@@ -167,7 +167,7 @@ pick_gradle() {
 
 backend_test() {
   step "backend: tests (embedded PostgreSQL 16 + in-process Redis)"
-  (cd "$ROOT/backend-spring" && $GRADLE test --console=plain -q)
+  (cd "$ROOT/backend-spring" && $GRADLE test "-PobsidianStackDir=$ROOT" --console=plain -q)
 }
 
 daemon_test() {
@@ -412,7 +412,7 @@ run_all() {
   trap on_signal INT TERM
   echo $$ > "$RUN/run.pid"   # kill "$(cat .run/run.pid)" stops a run from another terminal
   pick_java; pick_gradle
-  local seed="$ROOT/scripts/seed.sql"
+  local seed="$ROOT/backend-spring/scripts/seed.sql"
   if [ "$USE_DEMO" = 1 ]; then
     load_demo_credentials
     seed="$DEMO_DIR/seed.sql"
@@ -434,6 +434,7 @@ run_all() {
     if ! (cd "$ROOT" && docker compose ps --status running --services 2>/dev/null | grep -q postgres); then
       STARTED_COMPOSE=1
     fi
+    [ -f "$ROOT/backend-spring/db/init.sql" ] || fail "initialize subsystem checkouts with git submodule update --init --recursive"
     step "postgres + redis (docker compose)"
     (cd "$ROOT" && docker compose up -d --wait)
     (cd "$ROOT" && docker compose exec -T postgres psql -q -v ON_ERROR_STOP=1 \

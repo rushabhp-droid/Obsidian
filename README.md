@@ -12,7 +12,7 @@ When someone reports a phishing link from a phone, Obsidian blocks it on every m
 
 | Component | State |
 | --- | --- |
-| Repo scaffolding | Done: `db/init.sql`, `docker-compose.yml`, `.env.example`, `docs/protocol.md` (the shared contract), `cloudflared/config.yml`, `scripts/` (seed, VirusTotal pre-warm, demo reset). |
+| Repo scaffolding | Done: `backend-spring/db/init.sql`, `docker-compose.yml`, `backend-spring/.env.example`, `docs/protocol.md` (the shared contract), `cloudflared/config.yml`, `scripts/` (build, VirusTotal pre-warm, demo reset). |
 | `backend-spring/` auth | Done: Argon2id password login, passkeys (Spring WebAuthn, JDBC tables), `__Host-session` cookie in Redis, CSRF cookie, mobile bearer tokens, Turnstile. The web session ends after the last dashboard tab closes. |
 | `backend-spring/` rules | Done: `RulePrecedence`; `RuleService` saves, audits and publishes every change; `GET /rules`, `POST /rules/report`, `POST /rules/bypass`. |
 | `backend-spring/` scanner | Done: `POST /scan/unified`, `GET /scans`, VirusTotal v3 (Redis cache, 4/min limiter, submit + poll, `PENDING`), topmost `mx.google.com` SPF/DKIM/DMARC, MIME links and attachment SHA-256. |
@@ -24,7 +24,7 @@ When someone reports a phishing link from a phone, Obsidian blocks it on every m
 | `mobile-android/` (B2C) | The consumer app, on its own API (`/api/b2c/v1`): sign-up with name, email and password verified by an emailed code (or Google), a required app lock (fingerprint when the phone has one, PIN always), and four tabs: **Home** (protection checklist, link and file checks, server and database status, alerts bell), **Activity** (grouped by threat, status or score, with a report panel), **Firewall** (a DNS-only local VPN with blacklist/whitelist and an outgoing/incoming request log) and **Settings** (default browser defense, notification auditor, lock, server address, six themes, account). Checked end to end on the Android 17 emulator; Google sign-in, real SMTP and physical devices are still open in [`TODO.md`](TODO.md). |
 | `backend-spring/` B2C | Done: `/api/b2c/v1` on its own stateless filter chain with `obc_` tokens and separate `consumers`, email codes over SMTP, Google ID token sign-in, scans with personal → shared → VirusTotal precedence, Activity, personal rules, the phone firewall's blocklist, and consumer reports that become global blocks when VirusTotal flags them, 3 verified consumers report them, or an admin approves them (never for a protected domain). The dashboard's **Consumer Reports** page is the admin queue. |
 
-Tests: backend 278/278 (`cd backend-spring && gradle test`, on embedded PostgreSQL 16 and an in-process Redis, so no Docker is needed), daemon 19/19 (`cargo test`), Android 24/24 (`./gradlew testDebugUnitTest`).
+Tests: backend 279/279 (`scripts/build.sh test` includes the cross-repository checks and uses embedded PostgreSQL 16 and in-process Redis), daemon 19/19 (`cargo test`), Android 24/24 (`./gradlew testDebugUnitTest`).
 
 ### What is next
 
@@ -146,22 +146,27 @@ flowchart LR
 
 ## Repository Layout
 
-```text
-obsidian/
-├── backend-spring/     # Spring Boot control plane: auth, rules, scanner, Gmail, WebSockets, Code Guard
-├── daemon-rust/        # Linux firewall agent (iptables + /etc/hosts sinkhole)
-├── web-dashboard/      # Next.js consumer portal + SOC dashboard
-├── mobile-android/     # Kotlin Android app
-├── db/init.sql         # PostgreSQL schema
-├── docs/protocol.md    # WebSocket + scan API contract
-├── cloudflared/        # Named tunnel config
-├── scripts/            # build.sh, seed data, VirusTotal cache pre-warm, demo reset
-└── docker-compose.yml  # PostgreSQL + Redis
-```
+This repository pins four independently buildable Git repositories as submodules. Use the subsystem repositories for component work and this checkout for the full stack, shared protocol, and demo.
+
+| Subsystem | Repository | Checkout path |
+| --- | --- | --- |
+| Spring Boot backend, PostgreSQL schema, and seed data | [Obsidian-Backend](https://github.com/rushabhp-droid/Obsidian-Backend) | `backend-spring/` |
+| Linux firewall daemon | [Obsidian-Daemon](https://github.com/rushabhp-droid/Obsidian-Daemon) | `daemon-rust/` |
+| B2B web dashboard | [Obsidian-Dashboard](https://github.com/rushabhp-droid/Obsidian-Dashboard) | `web-dashboard/` |
+| B2C Android app and simulator | [Obsidian-Android](https://github.com/rushabhp-droid/Obsidian-Android) | `mobile-android/` |
+
+The shared API and WebSocket protocol stays in [`docs/protocol.md`](docs/protocol.md). The integration checkout also contains the PostgreSQL and Redis Compose setup, tunnel configuration, and stack scripts.
 
 ---
 
 ## Getting Started
+
+```sh
+git clone --recurse-submodules https://github.com/rushabhp-droid/Obsidian.git
+cd Obsidian
+```
+
+In an existing checkout, run `git submodule update --init --recursive` after pulling changes to load the pinned commits.
 
 **Quick start:** `scripts/build.sh run` starts the whole stack in one terminal, with no Docker: API, dashboard and a dry-run firewall daemon. Open http://localhost:3000 and sign in as `avery.lin@aster.example` / `obsidian-demo-2026`. Ctrl+C stops everything. `scripts/build.sh` tests and builds it all. See [Run everything with one command](#run-everything-with-one-command) and [Build and test everything](#8-build-and-test-everything).
 
@@ -259,7 +264,7 @@ Open the dashboard at **http://localhost:3000**. Everything below `/api`, `/ws`,
 
 ### 2. Configure (once)
 ```sh
-cp .env.example .env                      # copy, don't move: the example stays in git. Spring and docker compose read .env
+cp backend-spring/.env.example .env    # Spring and Docker Compose read the root .env
 cp web-dashboard/.env.example web-dashboard/.env.local
 ```
 In `web-dashboard/.env.local` set `NEXT_PUBLIC_API_MODE=live`. Without it, the dashboard shows built-in sample data and never calls Spring.
@@ -275,7 +280,7 @@ Every key in `.env` is optional for local work:
 | `PUBLIC_BASE_URL`, `RP_ID` | Default to `http://localhost:3000` and `localhost` |
 
 ### 3a. Option A: run without Docker (quickest)
-The backend starts its own embedded PostgreSQL 16 and an in-process Redis, loads `db/init.sql` and `scripts/seed.sql`, and forgets everything when it stops.
+The backend starts its own embedded PostgreSQL 16 and an in-process Redis, loads `backend-spring/db/init.sql` and `backend-spring/scripts/seed.sql`, and forgets everything when it stops.
 
 ```sh
 # terminal 1: API on :8080 (ready when it logs "Started DevServer")
@@ -360,7 +365,7 @@ Gmail needs your own Google OAuth client. Without one, the backend has no client
    - The URI must match `${PUBLIC_BASE_URL}/login/oauth2/code/google` exactly: scheme, host, port 3000 and path.
 4. **`.env`.** Copy the client ID and secret:
    ```sh
-   cp -n .env.example .env
+   cp -n backend-spring/.env.example .env
    openssl rand -base64 32            # prints a key for APP_ENC_KEY
    ```
    Then edit `.env`. Paste plain values: no quotes, no `$(…)`, no comments after a value.
@@ -395,7 +400,7 @@ The debug build talks to `http://10.0.2.2:8080`, which is your computer as seen 
 - **Email codes.** Without `SMTP_*` in `.env`, `gradle bootTestRun` logs each code (`VERIFY_EMAIL code for … is 123456`); other servers refuse email sign-up until SMTP is set. A Gmail account works: turn on 2-Step Verification, create an app password, and set `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=587`, `SMTP_USERNAME` and `SMTP_PASSWORD`.
 - **Google sign-in** reuses `GMAIL_CLIENT_ID` as the server client ID. In the same Google Cloud project, under **APIs & Services → Credentials**, create an OAuth client of type **Android** with package name `com.obsidian.mobile` and the SHA-1 of the signing key (`keytool -list -v -keystore ~/.android/debug.keystore -storepass android` for debug builds). Needs Google Play on the device.
 - **Turning everything on.** Home lists what's missing and opens the right system screen for each: notification access, notifications, contacts, the VPN consent for the firewall, and the default browser. When all seven are on, the app shows "Your phone is protected".
-- **Schema.** The B2C tables are in `db/init.sql`, which only runs on an empty volume: run `scripts/reset-demo.sh` once for an existing Docker database (`gradle bootTestRun` always starts fresh).
+- **Schema.** The B2C tables are in `backend-spring/db/init.sql`, which only runs on an empty volume: run `scripts/reset-demo.sh` once for an existing Docker database (`gradle bootTestRun` always starts fresh).
 
 ### 7. Public demo through a named tunnel
 ```sh
@@ -457,7 +462,7 @@ What each target does:
 
 | Target | Tests | Build | Needs |
 | --- | --- | --- | --- |
-| `backend` | `gradle test`: 270 tests on embedded PostgreSQL 16 + in-process Redis | `gradle bootJar` → `dist/obsidian-backend.jar` | JDK 21–25 |
+| `backend` | `gradle test` with dashboard and Compose contract checks, embedded PostgreSQL 16, and in-process Redis | `gradle bootJar` → `dist/obsidian-backend.jar` | JDK 21–25 |
 | `daemon` | `cargo test` | `cargo build --release` → `dist/daemon-rust` | Rust stable |
 | `web` | `npm ci` if needed, `tsc --noEmit`, `eslint` | `next build` → `web-dashboard/.next` | Node.js 20+ |
 | `android` | `./gradlew testDebugUnitTest` | `assembleDebug assembleRelease` → `dist/obsidian-android-debug.apk` and `dist/obsidian-android-release.apk` (or `-release-unsigned.apk` without a signing key) | Android SDK (`ANDROID_HOME`, `local.properties` or `~/Android/Sdk`), JDK 17–23 (found automatically) |
@@ -492,7 +497,7 @@ sudo dist/daemon-rust --token-file /etc/obsidian/agent.token   # on each Linux e
 
 Configuration for the jar comes from `.env` or environment variables (see step 2), for example `DB_URL=jdbc:postgresql://db:5432/obsidian java -jar dist/obsidian-backend.jar`. The daemon is a single Linux x86-64 binary linked against glibc: copy `dist/daemon-rust` to the endpoint and run it as root, or with `CAP_NET_ADMIN` plus write access to `/etc/hosts`. `--help` lists its flags.
 
-To run one suite on its own: `cd backend-spring && gradle test`, `cd daemon-rust && cargo test`, `cd web-dashboard && npx tsc --noEmit && npm run lint`.
+Individual test commands also work in the subsystem checkouts. The integration script passes the pinned dashboard and Compose files to the backend contract tests. From the stack checkout, the standalone commands are `cd backend-spring && gradle test`, `cd daemon-rust && cargo test`, `cd web-dashboard && npx tsc --noEmit && npm run lint`.
 
 ### Routing
 The web app and the API share one origin. `/api`, `/ws`, `/webauthn`, `/login/webauthn`, `/oauth2` and `/login/oauth2` go to Spring (`:8080`), and everything else goes to Next.js (`:3000`). This is set up in `cloudflared/config.yml`, or in `next.config.ts` rewrites in localhost mode. The rewrites proxy WebSocket upgrades too.

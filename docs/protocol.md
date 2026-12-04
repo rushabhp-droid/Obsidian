@@ -51,7 +51,7 @@ the `turnstileToken` body field for password requests, and the `CF-Turnstile-Res
 - `password` is optional for web (passkey-only account: enroll a passkey right after). 12–128 characters.
   Required when `client` is `MOBILE`.
 - `organizationName` creates an organization with the caller as `ADMIN`. Without it the account is `CONSUMER`.
-  Employees are created by `scripts/seed.sql` (fleet management is [ROADMAP]).
+  Employees are created by `backend-spring/scripts/seed.sql` (fleet management is [ROADMAP]).
 - `201` with `SessionInfo` (web, session cookie set) or `MobileToken` (mobile). `409` if the email exists.
 
 ### `POST /api/v1/auth/login`

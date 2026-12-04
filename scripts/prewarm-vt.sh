@@ -7,7 +7,7 @@
 # Check that every demo URL shows 3 or more detections.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-: "${VT_API_KEY:?set VT_API_KEY (see .env.example)}"
+: "${VT_API_KEY:?set VT_API_KEY (see backend-spring/.env.example)}"
 [ -f .env ] && set -a && . ./.env && set +a
 
 indicators=("$@")

@@ -7,8 +7,8 @@ These are the shared repository rules. Read the nearest component-level `AGENTS.
 - Implemented status and setup: [`README.md`](README.md)
 - Active scope and backlog: [`TODO.md`](TODO.md)
 - HTTP, scan, and WebSocket contracts: [`docs/protocol.md`](docs/protocol.md)
-- PostgreSQL schema: [`db/init.sql`](db/init.sql)
-- Environment keys and examples: [`.env.example`](.env.example)
+- PostgreSQL schema: [`backend-spring/db/init.sql`](https://github.com/rushabhp-droid/Obsidian-Backend/blob/main/db/init.sql)
+- Environment keys and examples: [`backend-spring/.env.example`](https://github.com/rushabhp-droid/Obsidian-Backend/blob/main/.env.example)
 - Actual runtime behavior: implementation and tests
 
 `HANDOVER.md` is a short pickup note. Read it when resuming a longer task or handoff; it is not a specification.
@@ -34,4 +34,5 @@ These are the shared repository rules. Read the nearest component-level `AGENTS.
 - Read the relevant status, contract, and component instructions before changing behavior.
 - Run the checks relevant to the changed components before committing or pushing.
 - Stage explicit paths; never use `git add -A`.
+- Commit subsystem changes in their own repositories first, then update the pinned submodule commits here. For a contract change, update the protocol and every affected consumer before updating the pins together.
 - The user's standing preference is to commit and push completed tasks to `main`; follow any newer instruction for a particular task.

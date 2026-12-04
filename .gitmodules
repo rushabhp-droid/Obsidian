@@ -1,0 +1,12 @@
+[submodule "backend-spring"]
+	path = backend-spring
+	url = https://github.com/rushabhp-droid/Obsidian-Backend.git
+[submodule "daemon-rust"]
+	path = daemon-rust
+	url = https://github.com/rushabhp-droid/Obsidian-Daemon.git
+[submodule "mobile-android"]
+	path = mobile-android
+	url = https://github.com/rushabhp-droid/Obsidian-Android.git
+[submodule "web-dashboard"]
+	path = web-dashboard
+	url = https://github.com/rushabhp-droid/Obsidian-Dashboard.git

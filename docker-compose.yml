@@ -1,5 +1,5 @@
 # PostgreSQL 16 + Redis 7 for local development and the demo.
-# db/ is mounted into initdb, so init.sql runs only when the volume is empty.
+# backend-spring/db/ is mounted into initdb, so init.sql runs only when the volume is empty.
 # scripts/reset-demo.sh drops the volume and reseeds.
 services:
   postgres:
@@ -11,7 +11,7 @@ services:
     ports:
       - "127.0.0.1:5432:5432"
     volumes:
-      - ./db:/docker-entrypoint-initdb.d:ro
+      - ./backend-spring/db:/docker-entrypoint-initdb.d:ro
       - pgdata:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
